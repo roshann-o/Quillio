@@ -10,6 +10,7 @@ const {
   deleteCommentAsAdmin,
   getReports,
   updateReportStatus,
+  getAuditLogs,
 } = require('../controllers/adminController');
 const { protect, requireAdmin } = require('../middleware/auth');
 
@@ -27,5 +28,6 @@ router.get('/comments', getAllComments);
 router.delete('/comments/:id', deleteCommentAsAdmin);
 router.get('/reports', getReports);
 router.patch('/reports/:id', updateReportStatus);
+router.get('/audit-logs', getAuditLogs);
 
 module.exports = router;

@@ -3,6 +3,7 @@ const Comment = require('../models/Comment');
 const Blog = require('../models/Blog');
 const ApiError = require('../utilities/ApiError');
 const asyncHandler = require('../utilities/asyncHandler');
+const { logActivity } = require('../services/auditLogger');
 
 // GET /api/blogs/:id/comments
 const getComments = asyncHandler(async (req, res) => {
@@ -65,7 +66,18 @@ const deleteComment = asyncHandler(async (req, res) => {
     throw new ApiError(403, 'You can only delete your own comments.');
   }
 
+  const commentSnippet = comment.content.slice(0, 100);
   await comment.deleteOne();
+
+  await logActivity({
+    actor: req.user,
+    action: !isOwner && req.user.role === 'admin' ? 'ADMIN_COMMENT_DELETED' : 'COMMENT_DELETED',
+    targetType: 'comment',
+    targetId: id,
+    targetTitle: commentSnippet,
+    summary: `${req.user.name} deleted a comment.`,
+  });
+
   res.json({ success: true, message: 'Comment deleted.' });
 });
 

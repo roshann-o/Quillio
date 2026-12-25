@@ -14,6 +14,8 @@ import {
   Eye,
   Heart,
   Mail,
+  History,
+  Search,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -46,18 +48,23 @@ export default function AdminDashboardPage() {
   const [blogs, setBlogs] = useState([]);
   const [comments, setComments] = useState([]);
   const [reports, setReports] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [blogFilter, setBlogFilter] = useState('all'); // 'all' | 'published' | 'draft'
+  const [auditActionFilter, setAuditActionFilter] = useState('');
+  const [auditSearch, setAuditSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [confirm, setConfirm] = useState(null);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [statsRes, usersRes, blogsRes, commentsRes, reportsRes] = await Promise.all([
+      const [statsRes, usersRes, blogsRes, commentsRes, reportsRes, auditRes] = await Promise.all([
         api.get('/admin/stats'),
         api.get('/admin/users'),
         api.get('/admin/blogs'),
         api.get('/admin/comments'),
         api.get('/admin/reports'),
+        api.get('/admin/audit-logs?limit=150'),
       ]);
       setStats(statsRes.data.stats);
       setCategoryAnalytics(statsRes.data.categoryAnalytics || []);
@@ -66,6 +73,7 @@ export default function AdminDashboardPage() {
       setBlogs(blogsRes.data.blogs || []);
       setComments(commentsRes.data.comments || []);
       setReports(reportsRes.data.reports || []);
+      setAuditLogs(auditRes.data.logs || []);
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -138,12 +146,29 @@ export default function AdminDashboardPage() {
 
   const openReportCount = reports.filter((r) => r.status === 'open').length;
 
+  const filteredBlogs = blogs.filter((b) => (blogFilter === 'all' ? true : b.status === blogFilter));
+
+  const filteredAuditLogs = auditLogs.filter((log) => {
+    if (auditActionFilter && log.action !== auditActionFilter) return false;
+    if (auditSearch.trim()) {
+      const q = auditSearch.trim().toLowerCase();
+      return (
+        (log.actorName || '').toLowerCase().includes(q) ||
+        (log.actorUsername || '').toLowerCase().includes(q) ||
+        (log.targetTitle || '').toLowerCase().includes(q) ||
+        (log.summary || '').toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
   const navItems = [
     { id: 'overview', label: 'Analytics', icon: BarChart3 },
     { id: 'users', label: 'Users', icon: Users, badge: users.length },
     { id: 'blogs', label: 'All Blogs', icon: FileText, badge: blogs.length },
     { id: 'comments', label: 'Comments', icon: MessageSquare },
     { id: 'reports', label: 'Reports', icon: Flag, badge: openReportCount },
+    { id: 'audit', label: 'Audit Log', icon: History, badge: auditLogs.length },
   ];
 
   return (
@@ -260,9 +285,11 @@ export default function AdminDashboardPage() {
                 <thead className="border-b border-border bg-canvas/60 text-xs uppercase tracking-wider text-muted">
                   <tr>
                     <th className="px-6 py-3.5 font-semibold">User</th>
-                    <th className="px-6 py-3.5 font-semibold">Role</th>
-                    <th className="px-6 py-3.5 font-semibold">Stories</th>
-                    <th className="px-6 py-3.5 font-semibold">Status</th>
+                    <th className="px-4 py-3.5 font-semibold">Role</th>
+                    <th className="px-4 py-3.5 font-semibold">Joined</th>
+                    <th className="px-4 py-3.5 font-semibold">Activity</th>
+                    <th className="px-4 py-3.5 font-semibold">Last Active</th>
+                    <th className="px-4 py-3.5 font-semibold">Status</th>
                     <th className="px-6 py-3.5 font-semibold text-right">Actions</th>
                   </tr>
                 </thead>
@@ -276,11 +303,11 @@ export default function AdminDashboardPage() {
                             <Avatar src={u.profilePicture} name={u.name} size="sm" />
                             <div>
                               <p className="font-medium text-ink">{u.name}</p>
-                              <p className="text-xs text-muted">{u.email}</p>
+                              <p className="text-xs text-muted">@{u.username} • {u.email}</p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="px-4 py-4">
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
                               u.role === 'admin' ? 'bg-accent-soft text-accent' : 'bg-canvas text-muted'
@@ -289,8 +316,19 @@ export default function AdminDashboardPage() {
                             {u.role}
                           </span>
                         </td>
-                        <td className="px-6 py-4 text-muted">{u.blogCount}</td>
-                        <td className="px-6 py-4">
+                        <td className="px-4 py-4 text-xs text-muted whitespace-nowrap">
+                          {formatDate(u.createdAt)}
+                        </td>
+                        <td className="px-4 py-4 text-xs text-muted whitespace-nowrap">
+                          <span className="font-medium text-ink">{u.publishedCount ?? u.blogCount}</span> pub •{' '}
+                          <span>{u.draftCount ?? 0}</span> draft •{' '}
+                          <span>{u.commentCount ?? 0}</span> cmt •{' '}
+                          <span>{formatCount(u.totalLikes ?? 0)}</span> likes
+                        </td>
+                        <td className="px-4 py-4 text-xs text-muted whitespace-nowrap">
+                          {formatDate(u.lastActivityAt || u.createdAt)}
+                        </td>
+                        <td className="px-4 py-4">
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                               u.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'
@@ -332,8 +370,32 @@ export default function AdminDashboardPage() {
           )}
 
           {tab === 'blogs' && (
-            <div className="card-editorial divide-y divide-border overflow-hidden">
-              {blogs.map((b) => (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-2">
+                {[
+                  { id: 'all', label: `All (${blogs.length})` },
+                  { id: 'published', label: `Published (${blogs.filter((b) => b.status === 'published').length})` },
+                  { id: 'draft', label: `Drafts (${blogs.filter((b) => b.status === 'draft').length})` },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setBlogFilter(f.id)}
+                    className={`rounded-full px-4 py-1.5 text-xs font-medium border transition-colors ${
+                      blogFilter === f.id
+                        ? 'bg-ink text-white border-ink'
+                        : 'bg-surface text-muted border-border hover:border-ink/30 hover:text-ink'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              <div className="card-editorial divide-y divide-border overflow-hidden">
+                {filteredBlogs.length === 0 ? (
+                  <p className="p-10 text-center text-sm text-muted">No stories match this filter.</p>
+                ) : (
+                  filteredBlogs.map((b) => (
                 <div key={b._id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-canvas/30">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2 mb-1">
@@ -389,7 +451,9 @@ export default function AdminDashboardPage() {
                     </button>
                   </div>
                 </div>
-              ))}
+                  ))
+                )}
+              </div>
             </div>
           )}
 
@@ -488,6 +552,99 @@ export default function AdminDashboardPage() {
                   </div>
                 ))
               )}
+            </div>
+          )}
+
+          {tab === 'audit' && (
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
+                  <input
+                    type="text"
+                    value={auditSearch}
+                    onChange={(e) => setAuditSearch(e.target.value)}
+                    placeholder="Search by actor, blog title, or action summary..."
+                    className="input-editorial rounded-full pl-10 py-2.5 text-xs"
+                  />
+                </div>
+                <select
+                  value={auditActionFilter}
+                  onChange={(e) => setAuditActionFilter(e.target.value)}
+                  className="input-editorial rounded-full py-2.5 text-xs sm:w-56"
+                  aria-label="Filter audit logs by action"
+                >
+                  <option value="">All Actions</option>
+                  {[
+                    'BLOG_CREATED',
+                    'BLOG_PUBLISHED',
+                    'BLOG_EDITED',
+                    'BLOG_DELETED',
+                    'ADMIN_BLOG_DELETED',
+                    'BLOG_FEATURED_TOGGLED',
+                    'COMMENT_DELETED',
+                    'ADMIN_COMMENT_DELETED',
+                    'USER_ROLE_CHANGED',
+                    'USER_SUSPENDED',
+                    'USER_REACTIVATED',
+                    'REPORT_UPDATED',
+                    'ADMIN_PROMOTED',
+                  ].map((act) => (
+                    <option key={act} value={act}>
+                      {act.replace(/_/g, ' ')}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="card-editorial divide-y divide-border overflow-hidden">
+                {filteredAuditLogs.length === 0 ? (
+                  <p className="p-10 text-center text-sm text-muted">
+                    No activity audit entries recorded yet. New blog creations, edits, deletions, and admin actions will appear here automatically.
+                  </p>
+                ) : (
+                  filteredAuditLogs.map((log) => (
+                    <div key={log._id} className="p-5 space-y-2 hover:bg-canvas/30">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#5242B0]">
+                            {log.action.replace(/_/g, ' ')}
+                          </span>
+                          <span className="text-xs font-medium text-ink">
+                            {log.actorName}
+                            {log.actorUsername && <span className="text-muted"> (@{log.actorUsername})</span>}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-muted">
+                          {new Date(log.createdAt).toLocaleString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+                      <p className="text-sm text-ink/90">{log.summary}</p>
+                      {Array.isArray(log.changes) && log.changes.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {log.changes.map((c, idx) => (
+                            <span
+                              key={`${log._id}-${c.field}-${idx}`}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-canvas px-2.5 py-1 text-[11px] text-muted"
+                            >
+                              <strong className="text-ink">{c.field}:</strong>
+                              <span className="line-through opacity-75">{c.from}</span>
+                              <span>→</span>
+                              <span className="text-ink">{c.to}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           )}
         </>

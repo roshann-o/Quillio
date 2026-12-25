@@ -6,6 +6,7 @@ const asyncHandler = require('../utilities/asyncHandler');
 const slugify = require('../utilities/slugify');
 const calculateReadingTime = require('../utilities/readingTime');
 const { uploadImage, deleteImageIfUnused } = require('../services/imageUpload');
+const { logActivity, diffBlogChanges } = require('../services/auditLogger');
 
 async function generateUniqueSlug(title, excludeId = null) {
   const base = slugify(title) || 'story';
@@ -341,6 +342,22 @@ const createBlog = asyncHandler(async (req, res) => {
 
   const populated = await blog.populate('author', 'name username profilePicture bio');
 
+  await logActivity({
+    actor: req.user,
+    action: status === 'published' ? 'BLOG_PUBLISHED' : 'BLOG_CREATED',
+    targetType: 'blog',
+    targetId: blog._id,
+    targetTitle: blog.title,
+    summary:
+      status === 'published'
+        ? `${req.user.name} published "${blog.title}" (${blog.category}).`
+        : `${req.user.name} created draft "${blog.title}" (${blog.category}).`,
+    changes: [
+      { field: 'status', from: '(new)', to: status },
+      { field: 'category', from: '(new)', to: category },
+    ],
+  });
+
   res.status(201).json({
     success: true,
     message: status === 'published' ? 'Your story has been published!' : 'Draft saved privately.',
@@ -366,6 +383,17 @@ const updateBlog = asyncHandler(async (req, res) => {
   if (!isOwner && req.user.role !== 'admin') {
     throw new ApiError(403, 'You can only edit your own articles.');
   }
+
+  const beforeSnapshot = {
+    title: blog.title,
+    subtitle: blog.subtitle,
+    excerpt: blog.excerpt,
+    category: blog.category,
+    status: blog.status,
+    coverImage: blog.coverImage,
+    tags: [...(blog.tags || [])],
+    content: blog.content,
+  };
 
   if (req.body.title !== undefined) {
     const title = String(req.body.title).trim();
@@ -414,6 +442,23 @@ const updateBlog = asyncHandler(async (req, res) => {
   if (previousCover && previousCover !== blog.coverImage) {
     await deleteImageIfUnused(previousCover);
   }
+
+  const changes = diffBlogChanges(beforeSnapshot, blog);
+  if (changes.length > 0) {
+    const justPublished = beforeSnapshot.status !== 'published' && blog.status === 'published';
+    await logActivity({
+      actor: req.user,
+      action: justPublished ? 'BLOG_PUBLISHED' : 'BLOG_EDITED',
+      targetType: 'blog',
+      targetId: blog._id,
+      targetTitle: blog.title,
+      summary: justPublished
+        ? `${req.user.name} published "${blog.title}".`
+        : `${req.user.name} edited "${blog.title}" (${changes.map((c) => c.field).join(', ')}).`,
+      changes,
+    });
+  }
+
   await blog.populate('author', 'name username profilePicture bio');
 
   res.json({
@@ -442,11 +487,23 @@ const deleteBlog = asyncHandler(async (req, res) => {
   }
 
   const previousCover = blog.coverImage;
+  const deletedTitle = blog.title;
+  const deletedStatus = blog.status;
   await Comment.deleteMany({ blog: blog._id });
   await blog.deleteOne();
   if (previousCover) {
     await deleteImageIfUnused(previousCover);
   }
+
+  await logActivity({
+    actor: req.user,
+    action: !isOwner && req.user.role === 'admin' ? 'ADMIN_BLOG_DELETED' : 'BLOG_DELETED',
+    targetType: 'blog',
+    targetId: id,
+    targetTitle: deletedTitle,
+    summary: `${req.user.name} deleted ${deletedStatus} blog "${deletedTitle}".`,
+    changes: [{ field: 'status', from: deletedStatus, to: '(deleted)' }],
+  });
 
   res.json({
     success: true,
