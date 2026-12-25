@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Environment variables & secrets (keep only safe .env.example templates)
+.env
+**/.env
+.env.*
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Database backups & exports (contain user emails and password hashes)
+database-backup/
+backups/
+*.ejson.json
+*.backup.json
+*.dump
+*.bson
+
+# Production builds
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Local uploaded media backups
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Private keys & certificates
+*.pem
+*.key
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

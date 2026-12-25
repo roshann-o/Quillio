@@ -1,0 +1,176 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #F7F5F0;
+    color: #191919;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-editorial {
+    font-family: 'Playfair Display', Georgia, serif;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-ink px-6 py-3 text-sm font-medium text-white transition-all duration-200 hover:bg-accent hover:shadow-card focus:outline-none focus:ring-2 focus:ring-accent/40 focus:ring-offset-2 focus:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-accent {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-medium text-white transition-all duration-200 hover:bg-accent-hover hover:shadow-card focus:outline-none focus:ring-2 focus:ring-accent/40 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface px-6 py-3 text-sm font-medium text-ink transition-all duration-200 hover:border-ink/30 hover:bg-canvas focus:outline-none focus:ring-2 focus:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .input-editorial {
+    @apply w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-ink placeholder:text-muted/70 transition-all duration-150 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15;
+  }
+
+  .card-editorial {
+    @apply rounded-2xl border border-border bg-surface shadow-card transition-all duration-300;
+  }
+}
+
+/* Comfortable editorial reading typography */
+.quillio-prose {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 1.09rem;
+  line-height: 1.85;
+  color: #262626;
+}
+
+.quillio-prose > * + * {
+  margin-top: 1.35em;
+}
+
+.quillio-prose h1,
+.quillio-prose h2,
+.quillio-prose h3,
+.quillio-prose h4 {
+  font-family: 'Playfair Display', Georgia, serif;
+  color: #191919;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.28;
+  margin-top: 2em;
+  margin-bottom: 0.65em;
+}
+
+.quillio-prose h1 { font-size: 2rem; }
+.quillio-prose h2 { font-size: 1.65rem; }
+.quillio-prose h3 { font-size: 1.3rem; }
+
+.quillio-prose p {
+  font-size: 1.08rem;
+  line-height: 1.85;
+}
+
+.quillio-prose a {
+  color: #7665D8;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.quillio-prose a:hover {
+  color: #5b4bb8;
+}
+
+.quillio-prose strong {
+  color: #191919;
+  font-weight: 600;
+}
+
+.quillio-prose blockquote {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-size: 1.3rem;
+  line-height: 1.6;
+  color: #191919;
+  border-left: 3px solid #7665D8;
+  background-color: #EFECFC;
+  padding: 1.25rem 1.5rem;
+  border-radius: 0 14px 14px 0;
+  margin: 2rem 0;
+}
+
+.quillio-prose ul {
+  list-style: disc;
+  padding-left: 1.5rem;
+}
+
+.quillio-prose ol {
+  list-style: decimal;
+  padding-left: 1.5rem;
+}
+
+.quillio-prose li {
+  margin-top: 0.5rem;
+  line-height: 1.75;
+}
+
+.quillio-prose li::marker {
+  color: #7665D8;
+}
+
+.quillio-prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+  background-color: #EFECFC;
+  color: #5242b0;
+  padding: 0.15em 0.45em;
+  border-radius: 6px;
+}
+
+.quillio-prose pre {
+  background-color: #191919;
+  color: #F7F5F0;
+  padding: 1.25rem 1.5rem;
+  border-radius: 14px;
+  overflow-x: auto;
+  line-height: 1.6;
+}
+
+.quillio-prose pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  font-size: 0.87rem;
+}
+
+.quillio-prose img {
+  border-radius: 16px;
+  margin: 2rem auto;
+  border: 1px solid #E9E6DF;
+  max-height: 520px;
+  width: 100%;
+  object-fit: cover;
+}
+
+.quillio-prose hr {
+  border: none;
+  border-top: 1px solid #E9E6DF;
+  margin: 2.5rem 0;
+}
+
+/* Shimmer loading animation */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #edeae2 25%, #f5f3ee 50%, #edeae2 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s infinite;
+}
